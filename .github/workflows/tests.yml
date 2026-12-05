@@ -38,10 +38,24 @@ jobs:
           python-version: ${{ matrix.python-version }}
 
       - name: Install package and optional PDF parser
-        run: python -m pip install -e '.[pdf]'
+        run: python -m pip install '.[pdf]'
 
       - name: Execute regression suite
         run: python -m unittest discover -s tests -v
 
       - name: Independently verify recorded fictional examples
         run: python -m examples.record_demo --check
+      - name: Verify the installed package outside the checkout
+        working-directory: ${{ runner.temp }}
+        shell: python
+        run: |
+          from pathlib import Path
+          import subprocess
+          import sys
+          import sysconfig
+
+          check = "import court_integrity; from pathlib import Path; import sysconfig; location = Path(court_integrity.__file__).resolve(); assert location.is_relative_to(Path(sysconfig.get_path('purelib')).resolve()), location; print(location)"
+          subprocess.run([sys.executable, '-I', '-c', check], check=True)
+          subprocess.run([sys.executable, '-m', 'pip', 'check'], check=True)
+          command = Path(sysconfig.get_path('scripts')) / ('court-integrity.exe' if sys.platform == 'win32' else 'court-integrity')
+          subprocess.run([str(command), '--help'], check=True)
