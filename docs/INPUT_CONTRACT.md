@@ -113,3 +113,17 @@ JSON decoding failures, including interpreter limits on integer conversion, are
 invalid input. The CLI reports exit `2` with `filing_decision: NONE` and creates no
 report directory. Duplicate-key and non-finite-number diagnostics remain
 specific; the implementation does not disable interpreter safeguards.
+
+### Document intake and replay
+
+When using the intake CLI, `--sources` takes a JSON object with
+`schema_version` set to `"0.1"` and a `sources` array. Use `[]` to supply
+an empty collection. A null collection is invalid. The `source_library_sha256`
+field in `intake.json` and the report's intake record identifies the exact
+bytes of this file. It is null when the option was omitted. The original
+document's hash remains separate.
+
+The intake CLI writes `package.json` in the same compact UTF-8 encoding used
+to compute `package_digest`. The file's SHA-256 therefore matches that field,
+and the core CLI can read it within the same size limit. These hashes identify
+bytes only. They cannot establish the authenticity of a source.

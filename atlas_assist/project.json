@@ -1,0 +1,10 @@
+{
+  "project": "court-submission-integrity",
+  "sources": [
+    "README.md",
+    "docs/INPUT_CONTRACT.md",
+    "docs/CAPABILITIES.md",
+    "docs/DEMO.md"
+  ],
+  "sample_query": "quotation locator"
+}
