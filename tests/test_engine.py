@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from court_integrity.engine import InputError, check_submission, digest
+from court_integrity.engine import InputError, check_submission, digest, whitespace
 from court_integrity.report import render_html
 from court_integrity.__main__ import load_package, main, write_report
 from examples.make_examples import matched_package, adverse_package, unknown_package
@@ -80,6 +80,50 @@ class EngineTests(unittest.TestCase):
     def test_whitespace_only_normalisation(self):
         ref(self.p)["quotation"] = "Total:\n  SGD   1,250."
         self.assertEqual(check_submission(self.p)["citation_checks"][0]["text_status"], "QUOTE_MATCH_IN_SUPPLIED_PASSAGE")
+
+    def test_normalise_each_passage_once_per_report(self):
+        passages = {f"para:{i}": f"Record  {i}.\nFiled." for i in range(10)}
+        self.p["sources"][0]["locators"] = passages
+        repin(self.p)
+        self.p["claims"][0]["evidence"] = [
+            {"source_id": "EX-1", "locator": "para:0", "quotation": f"Record {i}. Filed."}
+            for i in range(1, 10)
+        ]
+        original = deepcopy(self.p)
+        with patch("court_integrity.engine.whitespace", wraps=whitespace) as normalise:
+            for _ in range(2):
+                normalise.reset_mock()
+                report = check_submission(self.p)
+                for passage in passages.values():
+                    self.assertEqual(sum(c.args == (passage,) for c in normalise.call_args_list), 1)
+        self.assertEqual(self.p, original)
+        for row in report["citation_checks"]:
+            self.assertEqual(row["source_passage"], passages["para:0"])
+            self.assertEqual(row["text_status"], "QUOTE_AT_DIFFERENT_PINPOINT")
+
+    def test_repeated_quotation_search_preserves_source_and_pinpoint(self):
+        first = self.p["sources"][0]
+        first["locators"] = {"para:2": "Paid.\nIn full.", "para:1": "Pending.",
+                             "para:3": "Paid.  In full."}
+        repin(self.p)
+        second = deepcopy(first)
+        second["id"] = "EX-2"
+        second["locators"] = {"para:1": "Pending."}
+        second["expected_text_digest"] = digest(second["locators"])
+        self.p["sources"].append(second)
+        self.p["claims"][0]["evidence"] = [
+            {"source_id": source, "locator": locator, "quotation": "Paid. In full."}
+            for source, locator in [("EX-1", "para:1"), ("EX-2", "para:1"),
+                                    ("EX-1", "para:1"), ("EX-1", "para:2")]
+        ]
+        report = check_submission(self.p)
+        self.assertEqual([r["text_status"] for r in report["citation_checks"]],
+                         ["QUOTE_AT_DIFFERENT_PINPOINT", "QUOTE_NOT_MATCHED",
+                          "QUOTE_AT_DIFFERENT_PINPOINT", "QUOTE_MATCH_IN_SUPPLIED_PASSAGE"])
+        alternatives = [f["evidence"]["other_supplied_locations"] for f in report["findings"]
+                        if "other_supplied_locations" in f["evidence"]]
+        self.assertEqual(alternatives, [["para:2", "para:3"], [], ["para:2", "para:3"]])
+        self.assertIsNot(alternatives[0], alternatives[2])
 
     def test_negation_is_not_stripped(self):
         ref(self.p)["quotation"] = "Total: not SGD 1,250."
