@@ -8,6 +8,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict, deque
 from datetime import date
 from decimal import Context, Decimal, DivisionByZero, InvalidOperation, Overflow, ROUND_HALF_EVEN, localcontext
+from functools import cache, lru_cache
 import hashlib
 import json
 import re
@@ -264,13 +265,24 @@ def check_submission(package: dict[str, Any]) -> dict[str, Any]:
                     f"Source extraction is declared {s['completeness']}.",
                     "Inspect the original or obtain a complete permitted transcription.")
 
+    # Cache only within this validated package. Keep original text in the report
+    # and avoid preparing uncited blocks or passages on the direct-match path.
+    normalise = cache(whitespace)
+
+    @lru_cache(maxsize=128)
+    def quotation_locations(source_id: str, quotation: str) -> tuple[str, ...]:
+        # A single fallback can yield up to MAX_ITEMS locations. Bound the
+        # number of searches retained, and never share a mutable evidence list.
+        return tuple(key for key, text in sources[source_id]["locators"].items()
+                     if quotation in normalise(text))
+
     mapped_blocks, assertion_groups = set(), defaultdict(list)
     for cid, claim in claims.items():
         block_id = claim["block_id"]
         if block_id not in blocks:
             finding("BLOCK_NOT_FOUND", "CHECK_FINDING", cid,
                     f"Referenced submission block {block_id!r} is absent.", "Repair the claim-to-submission mapping.")
-        elif whitespace(claim["text"]) not in whitespace(blocks[block_id]):
+        elif whitespace(claim["text"]) not in normalise(blocks[block_id]):
             finding("CLAIM_TEXT_NOT_ANCHORED", "CHECK_FINDING", cid,
                     "The annotated claim is not a whitespace-normalised substring of its stated block.",
                     "Correct the mapping against the unchanged submission; do not rewrite the original.")
@@ -322,16 +334,16 @@ def check_submission(package: dict[str, Any]) -> dict[str, Any]:
                 finding("SOURCE_PASSAGE_EMPTY", "UNRESOLVED", loc,
                         "The located source passage is empty.", "Inspect the original and repair the transcription.")
                 continue
-            if not quote.strip():
+            needle = whitespace(quote)
+            if not needle:
                 row["text_status"] = "LOCATOR_PRESENT_NO_QUOTATION"
                 finding("QUOTATION_NOT_SUPPLIED", "UNRESOLVED", loc,
                         "A source location exists but no quotation was supplied for comparison.",
                         "Read the passage in context and assess the proposition; quotation may not be appropriate for a paraphrase.")
-            elif whitespace(quote) in whitespace(passage):
+            elif needle in normalise(passage):
                 row["text_status"] = "QUOTE_MATCH_IN_SUPPLIED_PASSAGE"
             else:
-                other = [key for key, text in s["locators"].items()
-                         if whitespace(quote) in whitespace(text)]
+                other = list(quotation_locations(sid, needle))
                 code = "QUOTE_AT_DIFFERENT_PINPOINT" if other else "QUOTE_NOT_MATCHED"
                 row["text_status"] = code
                 finding(code, "CHECK_FINDING", loc,
@@ -346,6 +358,9 @@ def check_submission(package: dict[str, Any]) -> dict[str, Any]:
             a = claim["assertion"]
             key = tuple(a[k] for k in ("key", "context", "position", "scenario", "unit"))
             assertion_groups[key].append((cid, a["value"]))
+    # Release the transient text before serialising the full package for its digest.
+    quotation_locations.cache_clear()
+    normalise.cache_clear()
     for key, values in assertion_groups.items():
         if len({whitespace(value) for _, value in values}) > 1:
             finding("ASSERTION_INCONSISTENCY_CANDIDATE", "REVIEW_CANDIDATE", ", ".join(cid for cid, _ in values),
