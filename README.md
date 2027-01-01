@@ -17,6 +17,8 @@ retained as historical provenance, not the location for continuing development.
 [Roadmap](docs/GLOBAL_ROADMAP.md) | [Validation](docs/VALIDATION.md) |
 [Publication record](docs/PUBLICATION.md) | [Rights](RIGHTS.md)
 
+The [project white paper](wiki/Whitepaper.md) uses fictional records to distinguish a misquotation, a wrong pinpoint and an arithmetic error.
+
 ## See it in action
 
 **[Read the three-minute fictional demonstration](docs/DEMO.md).** No installation
