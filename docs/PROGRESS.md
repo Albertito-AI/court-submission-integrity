@@ -1,5 +1,13 @@
 # Progress and next gates
 
+## 2 January 2027 | Inspect references to the same source together
+
+The [citation index](CITATION_INDEX.md) adds local navigation to the existing
+HTML report. Each entry keeps its own claim, block and text status. All 136
+tests passed locally with CPython 3.12.16 on Linux and a local build from
+pypdf 7.4.2 sources. Four fictional observations reproduced. A reader trial
+remains necessary to assess navigation, interpretation and accessibility.
+
 ## CSI-20261115-RELIABILITY | Core reliability and comparative learning
 
 Three independently reproduced defects were repaired: caller Decimal settings

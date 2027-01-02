@@ -1,8 +1,10 @@
-"""Escaped, self-contained HTML. No scripts, external resources or active URLs."""
+"""Escaped, self-contained HTML. No scripts, external resources or external links."""
 from __future__ import annotations
 from html import escape
 import json
 from typing import Any
+
+from .navigation import citation_index
 
 STYLE = """
 :root{font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#142c40;background:#f2f5f7;line-height:1.55}
@@ -17,7 +19,12 @@ h2{margin-top:0;font-size:23px}h3{font-size:16px}p{margin:8px 0 14px}.grid{displ
 code{font-family:ui-monospace,Consolas,monospace;font-size:12px;overflow-wrap:anywhere}details{border:1px solid #dbe5ea;border-radius:6px;padding:12px 15px;margin:12px 0}summary{cursor:pointer;font-weight:600}
 .badge{display:inline-block;background:#edf3f6;padding:3px 7px;border-radius:4px;font-size:11px;letter-spacing:.02em;margin-right:8px}.CHECK_FINDING{background:#fbe9e7;color:#842f2f}.REVIEW_CANDIDATE{background:#fff1d7;color:#795413}.UNRESOLVED{background:#e7eff7;color:#204968}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f5f8fa;padding:15px;font-size:12px}blockquote{border-left:3px solid #adc3cf;margin:12px 0;padding:8px 16px;white-space:pre-wrap}footer{padding:28px 20px;text-align:center;color:#536b7a;font-size:13px}
-@media print{body{background:white}header{background:white;color:#142c40}header p,header small{color:#142c40}section{break-inside:avoid}details{break-inside:avoid}}
+.citation-index{margin:20px 0;padding:20px;background:white;border:1px solid #dae3e8;border-radius:10px}
+.citation-index ol,.citation-index ul{padding-left:1.25rem}.citation-index li{margin:.6rem 0}
+a{color:#075e74;text-underline-offset:.16rem}a:focus-visible,:target{outline:3px solid #995900;outline-offset:3px}
+main{overflow-wrap:anywhere}details:target{background:#fff9ee}details,.citation-index{scroll-margin:1rem}
+@media(max-width:480px){main{padding:0 10px}section,.citation-index{padding:14px}}
+@media print{.index-return{display:none}.citation-index li{break-inside:avoid}body{background:white}header{background:white;color:#142c40}header p,header small{color:#142c40}section{break-inside:avoid}details{break-inside:avoid}}
 """
 
 
@@ -56,12 +63,12 @@ A recognised occurrence is not a verified source, legal proposition or complete 
 <div class="scroll"><table><thead><tr><th>Block / citation</th><th>Pinpoint candidate</th><th>Supplied source metadata</th></tr></thead><tbody>{candidate_rows}</tbody></table></div>
 <details><summary>Extracted block provenance</summary><div class="scroll"><table><tbody>{origins}</tbody></table></div></details></section>'''
     references = []
-    for c in report["citation_checks"]:
+    for number, c in enumerate(report["citation_checks"], 1):
         passage = "No source passage available" if c["source_passage"] is None else c["source_passage"]
-        references.append(f'''<details open><summary>{e(c['claim_id'])} → {e(c['source_id'])} · {e(c['locator'] or 'No pinpoint')}</summary>
+        references.append(f'''<details open id="reference-{number}" tabindex="-1"><summary>Reference {number} · {e(c['claim_id'])} → {e(c['source_id'])} · {e(c['locator'] or 'No pinpoint')}</summary>
 <p><code>{e(c['text_status'])}</code></p><p class="muted">Source: {e(c['source_status'])}; substantive support: {e(c['support_status'])}.</p>
 <h3>Submitted quotation</h3><blockquote>{e(c['submitted_quotation'] or 'No quotation supplied')}</blockquote>
-<h3>Supplied source passage</h3><blockquote>{e(passage)}</blockquote></details>''')
+<h3>Supplied source passage</h3><blockquote>{e(passage)}</blockquote><p class="index-return"><a href="#citation-index">Return to the source index</a></p></details>''')
     sources = "".join(f'''<tr><td>{e(s['id'])}<br>{e(s['title'])}</td><td>{e(s['version'])}<br>{e(s['completeness'])}</td>
 <td>{e(s['origin'])}</td><td>{e(s['integrity'])}<br><code>{e(s['text_digest'])}</code></td></tr>''' for s in report["source_records"])
     blocks = "".join(f'<details><summary>{e(b["id"])}</summary><blockquote>{e(b["text"])}</blockquote></details>' for b in report["submission_blocks"])
@@ -76,7 +83,7 @@ A recognised occurrence is not a verified source, legal proposition or complete 
 <p class="notice">Structured-input alpha. Source transcriptions and annotations are supplied, not independently authenticated. Unannotated content, legal support, real-world truth, general coherence and current law remain unassessed.</p>
 <p class="muted">Profile: {e(report['profile']['id'])} / {e(report['profile']['version'])} · {e(report['profile']['status'])}<br>
 Package digest: <code>{e(report['package_digest'])}</code><br>Independent human review: NOT PERFORMED. Automatic filing decision: NONE.</p></section>
-{intake_section}<section><h2>Itemised checks and review questions</h2><p class="muted">CHECK_FINDING means an observed discrepancy in supplied data. REVIEW_CANDIDATE requires contextual assessment. UNRESOLVED means not determined, not false.</p>{''.join(findings)}</section>
+{intake_section}{citation_index(report["citation_checks"])}<section><h2>Itemised checks and review questions</h2><p class="muted">CHECK_FINDING means an observed discrepancy in supplied data. REVIEW_CANDIDATE requires contextual assessment. UNRESOLVED means not determined, not false.</p>{''.join(findings)}</section>
 <section><h2>Citation and quotation comparison</h2><p class="muted">Whitespace-only matching. A match does not establish that a quotation is complete, representative or supports the proposition.</p>{''.join(references) or '<p>No references were supplied.</p>'}</section>
 <section><h2>Source inventory</h2><p class="muted">Origins and versions are supplied metadata. Hashes identify transcriptions; they do not authenticate the original documents.</p>
 <div class="scroll"><table><thead><tr><th>Source</th><th>Version / coverage</th><th>Declared origin</th><th>Integrity / text digest</th></tr></thead><tbody>{sources}</tbody></table></div></section>
