@@ -59,6 +59,13 @@ Each workflow also writes machine-readable JSON. Output directories must not
 already exist, and their parent directory must exist. Exit code `0` means report
 generation succeeded, not that a submission is accurate, admissible or fit to file.
 
+In a report with structured references, open **Find references by source and
+pinpoint**. Follow a numbered reference to its quotation and supplied passage.
+Use **Return to the source index** to inspect the next citation to the same
+place. A missing source stays visible. A matching quotation still requires
+contextual review. The [index exercise](docs/CITATION_INDEX.md) explains how
+to check the links, test repeated references and reproduce the timing.
+
 The core, TXT/Markdown and bounded DOCX intake use Python's standard library.
 No API key, model call, network connection or paid service is needed after obtaining
 the source. Python 3.10+ is the compatibility target; the recorded local checks used
